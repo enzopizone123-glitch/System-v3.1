@@ -1,0 +1,422 @@
+-- .zoewar (v3 - Fixed + Advanced Detection)
+-- Som imediato sem acumular + Detecção de arma extremamente robusta
+-- Equip e Unequip = reinicia o som (sem acumular)
+
+local Players = game:GetService("Players")
+local Debris = game:GetService("Debris")
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer
+
+local enabled = false
+local connection
+
+-- ==================== SOM (único, sem acumular) ====================
+local SOUND_ID = "rbxassetid://7158356564"
+local DISCORD_JOIN_SOUND = "rbxassetid://6501486918"
+
+local gunSound = Instance.new("Sound")
+gunSound.Name = "ZoeWarGunSound"
+gunSound.SoundId = SOUND_ID
+gunSound.Volume = 1.6
+gunSound.RollOffMaxDistance = 90
+gunSound.PlaybackSpeed = 1
+gunSound.Parent = SoundService
+
+local function playGunSound()
+	-- Para completamente antes de tocar de novo (evita acumular)
+	if gunSound.IsPlaying then
+		gunSound:Stop()
+	end
+	gunSound.TimePosition = 0
+	gunSound:Play()
+end
+
+-- ==================== GUI ====================
+local gui = Instance.new("ScreenGui")
+gui.Name = ".zoewar"
+gui.ResetOnSpawn = false
+gui.Parent = game.CoreGui
+
+local main = Instance.new("Frame")
+main.Parent = gui
+main.Size = UDim2.new(0,0,0,0)
+main.Position = UDim2.new(0.5,-95,0.75,0)
+main.BackgroundColor3 = Color3.fromRGB(5,5,5)
+main.BorderSizePixel = 0
+main.Active = true
+main.ClipsDescendants = true
+
+Instance.new("UICorner", main).CornerRadius = UDim.new(1,0)
+
+local stroke = Instance.new("UIStroke")
+stroke.Parent = main
+stroke.Thickness = 2
+stroke.Color = Color3.fromRGB(45,45,45)
+
+local title = Instance.new("TextLabel")
+title.Parent = main
+title.BackgroundTransparency = 1
+title.Size = UDim2.new(0.55,0,1,0)
+title.Position = UDim2.new(0,12,0,0)
+title.Font = Enum.Font.GothamBold
+title.Text = ".zoewar"
+title.TextColor3 = Color3.fromRGB(255,255,255)
+title.TextScaled = true
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextTransparency = 1
+
+local toggle = Instance.new("TextButton")
+toggle.Parent = main
+toggle.Size = UDim2.new(0,58,0,28)
+toggle.Position = UDim2.new(1,-68,0.5,-14)
+toggle.BackgroundColor3 = Color3.fromRGB(60,0,0)
+toggle.Text = "OFF"
+toggle.Font = Enum.Font.GothamBold
+toggle.TextScaled = true
+toggle.TextColor3 = Color3.fromRGB(255,255,255)
+toggle.BorderSizePixel = 0
+toggle.TextTransparency = 1
+toggle.BackgroundTransparency = 1
+
+Instance.new("UICorner", toggle).CornerRadius = UDim.new(1,0)
+
+-- Animação de abrir
+main.BackgroundTransparency = 1
+TweenService:Create(main, TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+	Size = UDim2.new(0,190,0,42)
+}):Play()
+TweenService:Create(main, TweenInfo.new(0.45), {BackgroundTransparency = 0}):Play()
+task.wait(0.18)
+TweenService:Create(title, TweenInfo.new(0.35), {TextTransparency = 0}):Play()
+TweenService:Create(toggle, TweenInfo.new(0.35), {
+	TextTransparency = 0,
+	BackgroundTransparency = 0
+}):Play()
+
+-- ==================== BADGE ====================
+local badge = Instance.new("Frame")
+badge.Parent = gui
+badge.Size = UDim2.new(0,0,0,60)
+badge.Position = UDim2.new(1,-15,1,-80)
+badge.AnchorPoint = Vector2.new(1,1)
+badge.BackgroundColor3 = Color3.fromRGB(35,35,35)
+badge.BackgroundTransparency = 0.15
+badge.BorderSizePixel = 0
+badge.ClipsDescendants = true
+
+Instance.new("UICorner", badge).CornerRadius = UDim.new(0,6)
+
+local badgeStroke = Instance.new("UIStroke")
+badgeStroke.Parent = badge
+badgeStroke.Color = Color3.fromRGB(70,70,70)
+badgeStroke.Thickness = 1
+
+local icon = Instance.new("ImageLabel")
+icon.Parent = badge
+icon.BackgroundTransparency = 1
+icon.Size = UDim2.new(0,38,0,38)
+icon.Position = UDim2.new(0,10,0.5,-19)
+icon.Image = "rbxassetid://3926305904"
+icon.ImageRectOffset = Vector2.new(84,204)
+icon.ImageRectSize = Vector2.new(36,36)
+
+local top = Instance.new("TextLabel")
+top.Parent = badge
+top.BackgroundTransparency = 1
+top.Size = UDim2.new(1,-60,0.45,0)
+top.Position = UDim2.new(0,55,0,6)
+top.Font = Enum.Font.SourceSansBold
+top.Text = "Feito por: .zoewar"
+top.TextColor3 = Color3.fromRGB(255,255,255)
+top.TextSize = 18
+top.TextXAlignment = Enum.TextXAlignment.Left
+
+local bottom = Instance.new("TextLabel")
+bottom.Parent = badge
+bottom.BackgroundTransparency = 1
+bottom.Size = UDim2.new(1,-60,0.4,0)
+bottom.Position = UDim2.new(0,55,0.5,-2)
+bottom.Font = Enum.Font.SourceSans
+bottom.Text = "obrigado por usar nosso script 😊"
+bottom.TextColor3 = Color3.fromRGB(220,220,220)
+bottom.TextSize = 16
+bottom.TextXAlignment = Enum.TextXAlignment.Left
+
+-- Som Discord
+do
+	local s = Instance.new("Sound")
+	s.SoundId = DISCORD_JOIN_SOUND
+	s.Volume = 1.25
+	s.Parent = SoundService
+	s:Play()
+	Debris:AddItem(s, 3)
+end
+
+TweenService:Create(badge, TweenInfo.new(0.45, Enum.EasingStyle.Quad), {
+	Size = UDim2.new(0,310,0,60)
+}):Play()
+
+task.delay(4, function()
+	local t = TweenService:Create(badge, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Position = UDim2.new(1, 60, 1, -80),
+		Size = UDim2.new(0, 0, 0, 60)
+	})
+	t:Play()
+	t.Completed:Wait()
+	badge:Destroy()
+end)
+
+-- ==================== DETECÇÃO DE ARMA AVANÇADA ====================
+local function isGun(tool)
+	if not tool or not tool:IsA("Tool") then
+		return false
+	end
+
+	local score = 0
+	local name = tool.Name:lower()
+
+	-- 1. Nome (peso alto)
+	local nameKeywords = {
+		"gun", "pistol", "revolver", "rifle", "shotgun", "smg", "ar", "ak",
+		"m4", "m16", "glock", "desert", "eagle", "uzi", "mp5", "scar",
+		"sheriff", "hero", "vintage", "luger", "blaster", "darkbringer",
+		"lightbringer", "raygun", "laser", "sniper", "awp", "kar98",
+		"deagle", "tec9", "mac10", "vector", "famas", "aug", "galil",
+		"m249", "negev", "p90", "bizon", "nova", "xm1014", "mag7",
+		"sawed", "usp", "p250", "cz75", "five", "seven", "dual",
+		"beretta", "colt", "winchester", "remington", "mossberg"
+	}
+
+	for _, word in ipairs(nameKeywords) do
+		if name:find(word, 1, true) then
+			score += 4
+			break
+		end
+	end
+
+	-- Padrões extras no nome
+	if name:match("%d+") and (name:find("gun") or name:find("pistol") or name:find("rifle")) then
+		score += 2
+	end
+
+	-- 2. Estrutura (Handle é quase obrigatório)
+	local handle = tool:FindFirstChild("Handle")
+	if handle and handle:IsA("BasePart") then
+		score += 3
+	else
+		-- Sem Handle quase nunca é arma de mão
+		return false
+	end
+
+	-- 3. Filhos / valores típicos de arma
+	local suspiciousChildren = {
+		"Muzzle", "MuzzleFlash", "Fire", "Shoot", "Ammo", "Clip", "Magazine",
+		"Damage", "FireRate", "Spread", "Recoil", "Range", "Bullet",
+		"Projectile", "Tracer", "Shell", "Casing", "Scope", "Sight",
+		"IronSight", "Laser", "Flashlight", "Suppressor", "Silencer"
+	}
+
+	for _, child in ipairs(tool:GetDescendants()) do
+		local cname = child.Name:lower()
+
+		for _, key in ipairs(suspiciousChildren) do
+			if cname:find(key:lower(), 1, true) then
+				score += 2
+				break
+			end
+		end
+
+		-- NumberValues comuns
+		if child:IsA("NumberValue") or child:IsA("IntValue") then
+			local n = child.Name:lower()
+			if n:find("ammo") or n:find("damage") or n:find("firerate") or n:find("clip") or n:find("mag") then
+				score += 3
+			end
+		end
+
+		-- Attachment de muzzle
+		if child:IsA("Attachment") and (cname:find("muzzle") or cname:find("fire") or cname:find("barrel")) then
+			score += 3
+		end
+
+		-- Sound de tiro
+		if child:IsA("Sound") then
+			local sid = child.SoundId:lower()
+			if sid:find("gun") or sid:find("shoot") or sid:find("fire") or sid:find("pistol") or sid:find("rifle") then
+				score += 2
+			end
+		end
+	end
+
+	-- 4. Scripts / ModuleScripts
+	for _, child in ipairs(tool:GetDescendants()) do
+		if child:IsA("LocalScript") or child:IsA("ModuleScript") or child:IsA("Script") then
+			local sname = child.Name:lower()
+			if sname:find("gun") or sname:find("shoot") or sname:find("fire") or sname:find("weapon") or sname:find("client") then
+				score += 3
+			end
+		end
+	end
+
+	-- 5. Propriedades do Tool
+	if tool.RequiresHandle then
+		score += 1
+	end
+
+	-- Grip muito para frente costuma ser arma
+	if tool.Grip and tool.Grip.Position.Magnitude > 1.5 then
+		score += 1
+	end
+
+	-- 6. Tem algo que parece projétil / raycast
+	for _, child in ipairs(tool:GetDescendants()) do
+		local n = child.Name:lower()
+		if n:find("bullet") or n:find("projectile") or n:find("ray") or n:find("beam") or n:find("tracer") then
+			score += 2
+		end
+	end
+
+	-- Limite de confiança
+	-- Score >= 7 = quase certeza que é arma
+	return score >= 7
+end
+
+-- ==================== ANIMAÇÃO ====================
+local function stopActionAnimations(humanoid)
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if not animator then return end
+
+	for _, track in pairs(animator:GetPlayingAnimationTracks()) do
+		local p = track.Priority
+		if p == Enum.AnimationPriority.Action
+			or p == Enum.AnimationPriority.Action2
+			or p == Enum.AnimationPriority.Action3
+			or p == Enum.AnimationPriority.Action4 then
+			track:Stop(0)
+		end
+	end
+end
+
+-- ==================== SETUP TOOL ====================
+local function setupTool(tool, character)
+	if not isGun(tool) then return end
+
+	tool.Equipped:Connect(function()
+		if not enabled then return end
+
+		playGunSound() -- reinicia o som
+
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			stopActionAnimations(humanoid)
+
+			-- limpa por alguns frames (animações de equip às vezes demoram 1-2 frames)
+			task.spawn(function()
+				for _ = 1, 10 do
+					task.wait(0.025)
+					if not tool.Parent then break end
+					stopActionAnimations(humanoid)
+				end
+			end)
+		end
+	end)
+
+	tool.Unequipped:Connect(function()
+		if enabled then
+			playGunSound() -- também reinicia o som no desequipar
+		end
+	end)
+end
+
+-- ==================== CHARACTER ====================
+local function setupCharacter(character)
+	task.wait(0.6)
+
+	if connection then
+		connection:Disconnect()
+		connection = nil
+	end
+
+	for _, child in ipairs(character:GetChildren()) do
+		setupTool(child, character)
+	end
+
+	character.ChildAdded:Connect(function(child)
+		setupTool(child, character)
+	end)
+
+	local humanoid = character:WaitForChild("Humanoid", 4)
+	if not humanoid then return end
+
+	local animator = humanoid:WaitForChild("Animator", 4)
+	if not animator then return end
+
+	connection = animator.AnimationPlayed:Connect(function(track)
+		if enabled then
+			local p = track.Priority
+			if p == Enum.AnimationPriority.Action
+				or p == Enum.AnimationPriority.Action2
+				or p == Enum.AnimationPriority.Action3
+				or p == Enum.AnimationPriority.Action4 then
+				track:Stop(0)
+			end
+		end
+	end)
+end
+
+if player.Character then
+	setupCharacter(player.Character)
+end
+player.CharacterAdded:Connect(setupCharacter)
+
+-- TOGGLE
+local function updateUI()
+	if enabled then
+		toggle.Text = "ON"
+		toggle.BackgroundColor3 = Color3.fromRGB(0,90,0)
+	else
+		toggle.Text = "OFF"
+		toggle.BackgroundColor3 = Color3.fromRGB(60,0,0)
+	end
+end
+
+toggle.MouseButton1Click:Connect(function()
+	enabled = not enabled
+	updateUI()
+end)
+updateUI()
+
+-- DRAG
+local dragging, dragInput, dragStart, startPos
+
+main.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = main.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+main.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if dragging and input == dragInput then
+		local delta = input.Position - dragStart
+		main.Position = UDim2.new(
+			startPos.X.Scale, startPos.X.Offset + delta.X,
+			startPos.Y.Scale, startPos.Y.Offset + delta.Y
+		)
+	end
+end)
